@@ -1,0 +1,21 @@
+/* 한 번 열어 둔 화면을 기억해 두었다가, 예식장처럼 인터넷이 약한 곳에서도 열리게 함 */
+const C = 'wedgift-cache-v3';
+const PRE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(C).then(c => c.addAll(PRE)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(caches.open(C).then(async c => {
+    const hit = await c.match(e.request, { ignoreSearch: true });
+    const net = fetch(e.request).then(r => {
+      if (r && (r.ok || r.type === 'opaque')) c.put(e.request, r.clone());
+      return r;
+    }).catch(() => hit);
+    return hit || net;
+  }));
+});
